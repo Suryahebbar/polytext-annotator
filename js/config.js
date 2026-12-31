@@ -9,6 +9,7 @@ export const STORAGE_KEYS = Object.freeze({
   theme: 'kn-annot-theme',
   showLabels: 'kn-annot-show-labels',
   batchDraw: 'kn-annot-batch-draw',
+  inputLang: 'kn-annot-input-lang',
   exportPrefix: 'kn-annot-export-prefix',
   activeProjectId: 'kn-annot-active-project',
   lastExportedAt: 'kn-annot-last-exported-at',

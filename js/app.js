@@ -3,15 +3,16 @@
  * explicit Edit/Lock toggle, auto-save in IndexedDB, and validated UTF-8 Label.txt import/export.
  */
 
-import { AnnotatorCanvas } from './canvas.js?v=3';
-import { INTERACTION, STORAGE_KEYS, VIEW_LIMITS } from './config.js?v=3';
+import { AnnotatorCanvas } from './canvas.js?v=8';
+import { INTERACTION, STORAGE_KEYS, VIEW_LIMITS } from './config.js?v=8';
 import {
   exportLabelFile,
   extractDroppedFiles,
   importLabelFile,
   mergeImageFiles,
   normalizePrefix,
-} from './io.js?v=3';
+} from './io.js?v=8';
+import { initRenameModal } from './renamer.js?v=8';
 import {
   currentFilename,
   currentPolys,
@@ -27,8 +28,8 @@ import {
   saveState,
   state,
   undo,
-} from './state.js?v=3';
-import { saveWorkspaceImages } from './storage.js?v=3';
+} from './state.js?v=8';
+import { saveWorkspaceImages } from './storage.js?v=8';
 import {
   $,
   applyTheme,
@@ -42,7 +43,7 @@ import {
   updateControls,
   updateCursorReadout,
   updateZoomReadout,
-} from './ui.js?v=3';
+} from './ui.js?v=8';
 
 let clearArmedFor = null;
 let clearArmTimer = null;
@@ -56,13 +57,30 @@ try {
   // Ignore storage restrictions
 }
 
-const canvas = new AnnotatorCanvas($('canvas'), {
-  onAddPolygon: (points) => addPolygon(points),
-  onChange: () => refreshAll(),
-  onCursorMove: (coords) => updateCursorReadout(coords),
-  onZoomChange: (scale) => updateZoomReadout(scale),
-  onNotify: (msg, variant) => notify(msg, variant, true),
-});
+const canvas = new AnnotatorCanvas(
+  $('canvas'),
+  {
+    onAddPolygon: (points) => addPolygon(points),
+    onSelectPolygon: (index, opts) => {
+      selectPolygon(index);
+      const card = $('polyList').children[index];
+      card?.scrollIntoView({ block: 'nearest' });
+      if (opts?.focusInput) {
+        focusPolygonInput(index);
+      }
+    },
+    onChange: () => refreshAll(),
+    onCursorMove: (coords) => updateCursorReadout(coords),
+    onZoomChange: (scale) => updateZoomReadout(scale),
+    onNotify: (msg, variant) => notify(msg, variant, true),
+  },
+  {
+    hTrack: $('scrollH'),
+    hThumb: $('scrollHThumb'),
+    vTrack: $('scrollV'),
+    vThumb: $('scrollVThumb'),
+  }
+);
 
 function disarmClearButton() {
   clearArmedFor = null;
@@ -357,6 +375,11 @@ function bindEvents() {
   $('btnLoadFolder').addEventListener('click', openFolder);
   $('emptyLoadFolder').addEventListener('click', openFolder);
 
+  initRenameModal({
+    onNotify: (msg, variant, toast) => notify(msg, variant, toast),
+    onRenamedFiles: (files) => handleIncomingFiles(files),
+  });
+
   $('inputImages').addEventListener('change', (e) => {
     handleIncomingFiles(e.target.files);
     e.target.value = '';
@@ -442,11 +465,41 @@ function bindEvents() {
   $('btnUndo').addEventListener('click', performUndo);
   $('btnRedo').addEventListener('click', performRedo);
 
+  const toggleInputLang = () => {
+    state.inputLang = state.inputLang === 'kn' ? 'en' : 'kn';
+    savePreferences();
+    updateControls();
+    notify(
+      state.inputLang === 'kn'
+        ? 'Kannada (Nudi layout) ON — type Unicode Kannada directly (keep desktop Nudi OFF). Alt+K for English.'
+        : 'English mode ON — plain English/numbers pass through. Alt+K for Kannada.',
+      'info'
+    );
+  };
+
+  $('btnLang').addEventListener('pointerdown', (e) => {
+    // Keep cursor focus inside the active polygon input when toggling from toolbar
+    e.preventDefault();
+  });
+  $('btnLang').addEventListener('click', toggleInputLang);
+
   $('btnToggleLabels').addEventListener('click', () => {
     state.showLabels = !state.showLabels;
     savePreferences();
     updateControls();
     canvas.scheduleRender();
+  });
+
+  $('btnPan').addEventListener('click', () => {
+    state.panMode = !state.panMode;
+    updateControls();
+    canvas.refreshCursor();
+    notify(
+      state.panMode
+        ? 'Pan mode ON — drag or scroll to move the image (Ctrl+Scroll to zoom, H or Esc to exit).'
+        : 'Pan mode OFF — back to drawing.',
+      'info'
+    );
   });
 
   $('btnBatchDraw').addEventListener('click', () => {
@@ -538,9 +591,22 @@ function bindEvents() {
     const mod = e.ctrlKey || e.metaKey;
     const isTyping = e.target instanceof HTMLElement && e.target.matches('input, textarea');
 
+    if (e.key === 'Control' || e.key === 'Meta') {
+      if (!state.ctrlHeld) {
+        state.ctrlHeld = true;
+        canvas.refreshHoverAndCursor();
+      }
+    }
+
     if (mod && e.key.toLowerCase() === 's') {
       e.preventDefault();
       if (!e.repeat) markDoneAndNext();
+      return;
+    }
+
+    if (e.altKey && !mod && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (!e.repeat) toggleInputLang();
       return;
     }
 
@@ -574,16 +640,30 @@ function bindEvents() {
         lockEditingPolygon();
       } else if (state.selectedIndex >= 0) {
         selectPolygon(-1);
+      } else if (state.panMode) {
+        state.panMode = false;
+        updateControls();
+        canvas.refreshCursor();
+        notify('Pan mode OFF — back to drawing.', 'info');
       }
     } else if (e.key === 'Backspace' && state.draft.length) {
       state.draft.pop();
       canvas.scheduleRender();
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedIndex >= 0) {
       deletePolygon(state.selectedIndex);
+    } else if (e.shiftKey && e.key.startsWith('Arrow') && state.img) {
+      e.preventDefault();
+      const step = 80;
+      if (e.key === 'ArrowRight') canvas.panBy(-step, 0);
+      else if (e.key === 'ArrowLeft') canvas.panBy(step, 0);
+      else if (e.key === 'ArrowDown') canvas.panBy(0, -step);
+      else if (e.key === 'ArrowUp') canvas.panBy(0, step);
     } else if (e.key === 'ArrowRight') {
       showImage(state.idx + 1);
     } else if (e.key === 'ArrowLeft') {
       showImage(state.idx - 1);
+    } else if (key === 'h' && !mod) {
+      $('btnPan').click();
     } else if (key === 'f' && !mod) {
       canvas.fit();
     } else if (key === 'b' && !mod) {
@@ -598,8 +678,17 @@ function bindEvents() {
   window.addEventListener('keyup', (e) => {
     if (e.code === 'Space') {
       state.spaceHeld = false;
-      $('canvas').style.cursor = state.editingIndex >= 0 ? 'default' : 'crosshair';
+      canvas.refreshHoverAndCursor();
+    } else if (e.key === 'Control' || e.key === 'Meta') {
+      state.ctrlHeld = false;
+      canvas.refreshHoverAndCursor();
     }
+  });
+
+  window.addEventListener('blur', () => {
+    state.ctrlHeld = false;
+    state.spaceHeld = false;
+    canvas.refreshHoverAndCursor();
   });
 }
 

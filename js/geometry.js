@@ -49,6 +49,17 @@ export function pointInPolygon([x, y], points) {
 }
 
 /**
+ * Unsigned polygon area via the shoelace formula (image coordinates).
+ */
+export function polygonArea(points) {
+  let area = 0;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    area += points[j][0] * points[i][1] - points[i][0] * points[j][1];
+  }
+  return Math.abs(area) * 0.5;
+}
+
+/**
  * Top-left anchor point for badge placement.
  */
 export function polygonAnchor(points) {

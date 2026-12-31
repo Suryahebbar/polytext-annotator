@@ -185,6 +185,74 @@ body {
   z-index: 10;
   max-width: calc(100% - 20px);
   overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.canvas-hud::-webkit-scrollbar {
+  display: none;
+}
+
+/* Overlay Canvas Scrollbars */
+.canvas-scroll {
+  position: absolute;
+  z-index: 9;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--bg-panel) 58%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  backdrop-filter: blur(6px);
+  touch-action: none;
+  user-select: none;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.canvas-scroll:hover {
+  background: color-mix(in srgb, var(--bg-panel) 84%, transparent);
+  border-color: var(--border-strong);
+}
+
+.canvas-scroll--h {
+  left: 10px;
+  right: 22px;
+  bottom: 6px;
+  height: 12px;
+}
+
+.canvas-scroll--v {
+  top: 58px;
+  right: 6px;
+  bottom: 22px;
+  width: 12px;
+}
+
+.canvas-scroll-thumb {
+  position: absolute;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--text-muted) 68%, transparent);
+  cursor: grab;
+  transition: background var(--transition-fast);
+}
+
+.canvas-scroll-thumb:hover,
+.canvas-scroll-thumb.is-dragging {
+  background: var(--accent);
+}
+
+.canvas-scroll-thumb.is-dragging {
+  cursor: grabbing;
+}
+
+.canvas-scroll--h .canvas-scroll-thumb {
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  min-width: 28px;
+}
+
+.canvas-scroll--v .canvas-scroll-thumb {
+  left: 2px;
+  right: 2px;
+  top: 0;
+  min-height: 28px;
 }
 
 .hud-readout {
@@ -203,6 +271,13 @@ body {
   background: var(--border);
   margin: 0 2px;
   flex-shrink: 0;
+}
+
+.btn--lang {
+  min-width: 34px;
+  font-family: var(--font-kannada);
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 /* Edit Mode Banner */
@@ -345,6 +420,27 @@ body {
   .brand-sub,
   .status-hint {
     display: none;
+  }
+
+  .canvas-hud {
+    gap: 2px;
+    padding: 3px 4px;
+    max-width: calc(100% - 14px);
+  }
+
+  .canvas-hud .btn--sm {
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
+
+  .canvas-hud .btn--sm.btn--icon {
+    width: 24px;
+    padding: 0;
+  }
+
+  .hud-readout {
+    min-width: 40px;
+    font-size: 11px;
   }
 }
 

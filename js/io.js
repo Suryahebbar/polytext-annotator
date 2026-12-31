@@ -3,8 +3,8 @@
  * strict UTF-8 PaddleOCR Label.txt import/export + validation.
  */
 
-import { DEFAULT_EXPORT_PREFIX, EXPORT_FILENAME, IMAGE_FILE_REGEX } from './config.js?v=3';
-import { normalizeAnnotation, pushUndoSnapshot, saveState, state } from './state.js?v=3';
+import { DEFAULT_EXPORT_PREFIX, EXPORT_FILENAME, IMAGE_FILE_REGEX } from './config.js?v=8';
+import { normalizeAnnotation, pushUndoSnapshot, saveState, state } from './state.js?v=8';
 
 /**
  * Natural numeric filename comparator (IMG_0001.jpg, IMG_0002.jpg, ...).

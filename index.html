@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/variables.css?v=3">
-  <link rel="stylesheet" href="css/layout.css?v=3">
-  <link rel="stylesheet" href="css/components.css?v=3">
+  <link rel="stylesheet" href="css/variables.css?v=7">
+  <link rel="stylesheet" href="css/layout.css?v=7">
+  <link rel="stylesheet" href="css/components.css?v=7">
 </head>
 <body>
   <div id="protocolBanner" class="protocol-banner" hidden>
@@ -45,6 +45,10 @@
         <button type="button" class="btn" id="btnLoadFolder" title="Load all images from a folder">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
           Folder
+        </button>
+        <button type="button" class="btn" id="btnRename" title="Bulk rename unrenamed images in a folder (IMG_0001, IMG_0002…)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+          Rename
         </button>
         <button type="button" class="btn" id="btnImport" title="Import an existing Label.txt to continue">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
@@ -110,8 +114,12 @@
 
         <span class="hud-sep" aria-hidden="true"></span>
 
+        <button type="button" class="btn btn--sm btn--icon btn--ghost" id="btnPan" title="Pan / move image (H) — or drag scrollbars / Space+drag" aria-label="Pan image" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4"></path><path d="M14 10V4a2 2 0 0 0-4 0v6"></path><path d="M10 10.5V6a2 2 0 0 0-4 0v8"></path><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path></svg>
+        </button>
         <button type="button" class="btn btn--sm btn--ghost" id="btnBatchDraw" title="Draw multiple boxes without auto-focusing text input (B)">Batch Draw</button>
         <button type="button" class="btn btn--sm btn--ghost" id="btnToggleLabels" title="Show or hide text labels on canvas">Labels</button>
+        <button type="button" class="btn btn--sm btn--ghost btn--lang" id="btnLang" title="Switch typing mode: English / Kannada Nudi layout (Alt+K)" aria-label="Switch typing language between English and Kannada" aria-pressed="false">EN</button>
 
         <span class="hud-sep" aria-hidden="true"></span>
 
@@ -133,6 +141,14 @@
       <div class="edit-banner" id="editBanner" hidden>
         <span id="editBannerText">Editing polygon</span>
         <button type="button" class="btn btn--sm btn--primary" id="btnLockActive">Lock (Esc)</button>
+      </div>
+
+      <!-- Overlay Canvas Scrollbars (visible when zoomed/panned image overflows viewport) -->
+      <div class="canvas-scroll canvas-scroll--h" id="scrollH" hidden aria-label="Scroll image horizontally">
+        <div class="canvas-scroll-thumb" id="scrollHThumb"></div>
+      </div>
+      <div class="canvas-scroll canvas-scroll--v" id="scrollV" hidden aria-label="Scroll image vertically">
+        <div class="canvas-scroll-thumb" id="scrollVThumb"></div>
       </div>
 
       <!-- Empty State Dropzone -->
@@ -267,6 +283,9 @@
           <span>Draw polygon (4+ pts)</span>
           <div class="shortcut-keys"><kbd>Click</kbd> + <kbd>Enter</kbd></div>
 
+          <span>Select polygon &amp; type label</span>
+          <div class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>Click</kbd></div>
+
           <span>Rearrange corners</span>
           <div class="shortcut-keys">Click <strong>Edit</strong> on card</div>
 
@@ -279,17 +298,23 @@
           <span>Batch Draw toggle</span>
           <div class="shortcut-keys"><kbd>B</kbd></div>
 
+          <span>Switch Kannada (Nudi) / English</span>
+          <div class="shortcut-keys"><kbd>Alt</kbd>+<kbd>K</kbd></div>
+
           <span>Next polygon input (typing)</span>
-          <div class="shortcut-keys"><kbd>Enter</kbd></div>
+          <div class="shortcut-keys"><kbd>Tab</kbd> / <kbd>Enter</kbd></div>
 
           <span>Toggle ### illegible</span>
           <div class="shortcut-keys"><kbd>I</kbd> / <kbd>Alt</kbd>+<kbd>I</kbd></div>
 
-          <span>Pan canvas</span>
-          <div class="shortcut-keys"><kbd>Space</kbd> + <kbd>Drag</kbd></div>
+          <span>Pan / move image</span>
+          <div class="shortcut-keys"><kbd>H</kbd> or <kbd>Space</kbd> + <kbd>Drag</kbd></div>
+
+          <span>Scroll left / right / up / down</span>
+          <div class="shortcut-keys">Scrollbars · <kbd>Shift</kbd>+<kbd>Scroll</kbd> · <kbd>Shift</kbd>+<kbd>Arrows</kbd></div>
 
           <span>Zoom around cursor</span>
-          <div class="shortcut-keys"><kbd>Scroll</kbd></div>
+          <div class="shortcut-keys"><kbd>Scroll</kbd> (<kbd>Ctrl</kbd>+<kbd>Scroll</kbd> in Pan)</div>
 
           <span>Fit image to screen</span>
           <div class="shortcut-keys"><kbd>F</kbd></div>
@@ -315,6 +340,79 @@
       document.getElementById('protocolBanner').hidden = false;
     }
   </script>
-  <script type="module" src="js/app.js?v=3"></script>
+  <!-- Bulk Rename Modal -->
+  <dialog class="modal modal--wide" id="renameModal">
+    <div class="modal-header">
+      <h3>Bulk Rename Images</h3>
+      <button type="button" class="btn btn--sm btn--ghost" id="btnRenameClose" aria-label="Close">Close</button>
+    </div>
+    <div class="modal-body">
+      <p>
+        Select your images folder containing both already-renamed photos (e.g. <code>IMG_0001.jpg</code>)
+        and newly pasted photos. Existing numbered files are skipped automatically and new ones continue consecutively.
+      </p>
+
+      <div class="rename-unsupported" id="renameUnsupported" hidden>
+        Direct folder renaming requires Chrome or Edge. In this browser, use <code>rename.bat</code>
+        or <code>python scripts/rename_images.py &lt;folder&gt;</code> instead.
+      </div>
+
+      <div class="rename-picker-row">
+        <button type="button" class="btn btn--primary" id="btnRenamePick">Choose Folder…</button>
+        <span class="status-mono rename-folder-name" id="renameFolderName">No folder selected</span>
+      </div>
+
+      <div id="renameControls" class="rename-controls" hidden>
+        <div class="rename-options">
+          <label class="rename-field">
+            <span>Prefix</span>
+            <input type="text" id="renamePrefix" value="IMG_" maxlength="32">
+          </label>
+          <label class="rename-field">
+            <span>Digits</span>
+            <input type="number" id="renameDigits" value="4" min="1" max="8">
+          </label>
+          <label class="rename-field">
+            <span>Start #</span>
+            <input type="number" id="renameStart" value="1" min="0">
+          </label>
+          <label class="rename-field rename-field--sort">
+            <span>Sort new files</span>
+            <select id="renameSort">
+              <option value="mtime">Date modified (oldest first)</option>
+              <option value="name">Filename (A → Z)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="rename-summary" id="renameSummary"></div>
+
+        <div class="rename-preview-wrap" id="renamePreviewWrap" hidden>
+          <table class="rename-table">
+            <thead>
+              <tr>
+                <th style="width: 34px"></th>
+                <th>Current name</th>
+                <th style="width: 24px"></th>
+                <th>New name</th>
+              </tr>
+            </thead>
+            <tbody id="renamePreviewBody"></tbody>
+          </table>
+        </div>
+
+        <label class="check-label">
+          <input type="checkbox" id="renameAddToQueue" checked>
+          <span>Also add newly renamed images to queue</span>
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" id="btnRenameCancel">Cancel</button>
+      <button type="button" class="btn btn--primary" id="btnRenameApply" disabled>Rename Files</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/app.js?v=8"></script>
 </body>
 </html>

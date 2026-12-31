@@ -6,15 +6,15 @@ import {
   DEFAULT_EXPORT_PREFIX,
   INTERACTION,
   STORAGE_KEYS,
-} from './config.js?v=3';
-import { orderQuadClockwise } from './geometry.js?v=3';
+} from './config.js?v=8';
+import { orderQuadClockwise } from './geometry.js?v=8';
 import {
   deleteWorkspaceImageBlobs,
   loadWorkspace,
   loadWorkspaceImages,
   persistFallbackAnnotations,
   saveWorkspaceRecord,
-} from './storage.js?v=3';
+} from './storage.js?v=8';
 
 export function clonePolys(list) {
   return (list || []).map((p) => ({
@@ -67,6 +67,10 @@ export const state = {
   drag: null,
   /** @type {boolean} */
   spaceHeld: false,
+  /** @type {boolean} While held, cursor turns into pointer mode to select polygons & edit labels */
+  ctrlHeld: false,
+  /** @type {boolean} When true, left-drag and wheel pan the image freely */
+  panMode: false,
   /** @type {number[] | null} */
   mouseScreen: null,
   /** @type {number[] | null} */
@@ -81,6 +85,8 @@ export const state = {
   showLabels: readLocalString(STORAGE_KEYS.showLabels, 'true') !== 'false',
   /** @type {boolean} */
   batchDraw: readLocalString(STORAGE_KEYS.batchDraw, 'false') === 'true',
+  /** @type {'kn'|'en'} Built-in Nudi/KaGaPa Kannada typing vs plain English */
+  inputLang: readLocalString(STORAGE_KEYS.inputLang, 'en') === 'kn' ? 'kn' : 'en',
   /** @type {'all'|'todo'|'done'} */
   queueFilter: 'all',
   /** @type {string} */
@@ -178,6 +184,7 @@ export function savePreferences() {
   try {
     localStorage.setItem(STORAGE_KEYS.showLabels, String(state.showLabels));
     localStorage.setItem(STORAGE_KEYS.batchDraw, String(state.batchDraw));
+    localStorage.setItem(STORAGE_KEYS.inputLang, String(state.inputLang));
     localStorage.setItem(STORAGE_KEYS.exportPrefix, String(state.exportPrefix));
   } catch {
     // Ignore storage quota errors on small prefs

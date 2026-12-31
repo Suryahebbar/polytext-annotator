@@ -3,6 +3,7 @@
  * with explicit Lock/Edit controls, autocomplete labels, toasts, and status bar.
  */
 
+import { handleNudiKeydown } from './kannada.js?v=8';
 import {
   canRedo,
   canUndo,
@@ -11,7 +12,7 @@ import {
   getFilteredEntries,
   getRecentLabels,
   state,
-} from './state.js?v=3';
+} from './state.js?v=8';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -71,6 +72,22 @@ export function updateControls() {
   $('btnRedo').disabled = !canRedo();
   $('btnToggleLabels').classList.toggle('btn--active', state.showLabels);
   $('btnBatchDraw').classList.toggle('btn--active', state.batchDraw);
+  const btnLang = $('btnLang');
+  if (btnLang) {
+    const isKn = state.inputLang === 'kn';
+    btnLang.textContent = isKn ? 'ಕ' : 'EN';
+    btnLang.classList.toggle('btn--active', isKn);
+    btnLang.setAttribute('aria-pressed', String(isKn));
+    btnLang.title = isKn
+      ? 'Kannada Nudi layout ON — click or Alt+K to switch to English'
+      : 'English mode — click or Alt+K to switch to Kannada (Nudi layout)';
+  }
+  syncInputLangAttributes();
+  const btnPan = $('btnPan');
+  if (btnPan) {
+    btnPan.classList.toggle('btn--active', state.panMode);
+    btnPan.setAttribute('aria-pressed', String(state.panMode));
+  }
 
   const exportCount = Object.keys(state.data).filter((n) => state.data[n]?.length).length;
   $('btnExport').disabled = exportCount === 0;
@@ -212,6 +229,21 @@ export function renderQueue(onJump) {
 /**
  * Sync visual selection ring on polygon cards without re-rendering inputs.
  */
+function inputPlaceholderForLang() {
+  return state.inputLang === 'kn'
+    ? 'ಕನ್ನಡ (Nudi layout) · Alt+K for EN'
+    : 'Enter English / text · Alt+K for ಕ';
+}
+
+export function syncInputLangAttributes() {
+  const placeholder = inputPlaceholderForLang();
+  const lang = state.inputLang === 'kn' ? 'kn' : 'en';
+  document.querySelectorAll('#polyList .poly-input').forEach((el) => {
+    el.lang = lang;
+    el.placeholder = placeholder;
+  });
+}
+
 export function markSelectedCard() {
   const cards = $('polyList').querySelectorAll('.poly-card');
   cards.forEach((card, i) => {
@@ -300,10 +332,10 @@ export function renderPolygonList(handlers) {
     input.type = 'text';
     input.className = 'poly-input';
     input.setAttribute('list', 'recentLabels');
-    input.lang = 'kn';
+    input.lang = state.inputLang === 'kn' ? 'kn' : 'en';
     input.spellcheck = false;
     input.autocomplete = 'off';
-    input.placeholder = 'ಪಠ್ಯ / Enter transcription';
+    input.placeholder = inputPlaceholderForLang();
     input.value = poly.transcription;
     input.disabled = poly.illegibility;
 
@@ -355,13 +387,34 @@ export function renderPolygonList(handlers) {
         if (!poly.illegibility) input.focus();
         return;
       }
+      if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const targetIdx = findNextEnabledPolygonIndex(polys, i, e.shiftKey ? -1 : 1);
+        if (targetIdx >= 0) {
+          e.preventDefault();
+          focusPolygonInput(targetIdx);
+        }
+        return;
+      }
       if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
-        const nextIdx = i + 1;
-        if (nextIdx < polys.length) {
+        const nextIdx = findNextEnabledPolygonIndex(polys, i, 1);
+        if (nextIdx >= 0) {
           focusPolygonInput(nextIdx);
         } else {
           input.blur();
+        }
+        return;
+      }
+      if (
+        state.inputLang === 'kn' &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !input.disabled &&
+        e.key.length === 1
+      ) {
+        if (handleNudiKeydown(input, e.key)) {
+          e.preventDefault();
         }
       }
     });
@@ -374,6 +427,13 @@ export function renderPolygonList(handlers) {
     card.append(head, input, foot);
     list.appendChild(card);
   });
+}
+
+function findNextEnabledPolygonIndex(polys, startIndex, step) {
+  for (let j = startIndex + step; j >= 0 && j < polys.length; j += step) {
+    if (!polys[j]?.illegibility) return j;
+  }
+  return -1;
 }
 
 export function focusPolygonInput(index) {
